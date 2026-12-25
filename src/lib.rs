@@ -282,11 +282,14 @@ impl Guest for RubyParser {
     }
     fn detect_language(filename: String, _content: String) -> String {
         let lower = filename.to_lowercase();
+        // Exact names, so `NotAGemfile` stays out; `lower` means the names here are lowercase.
+        let base = lower.rsplit(['/', '\\']).next().unwrap_or("");
+        let is_named = |name: &str| base == name;
         if lower.ends_with(".rb")
             || lower.ends_with(".rake")
             || lower.ends_with(".gemspec")
-            || lower.ends_with("Gemfile")
-            || lower.ends_with("Rakefile")
+            || is_named("gemfile")
+            || is_named("rakefile")
         {
             "ruby".to_string()
         } else {
@@ -377,6 +380,18 @@ mod tests {
     fn detect_language_known_ext() {
         let r = RubyParser::detect_language("test.rb".to_string(), "".to_string());
         assert_eq!(r.as_str(), "ruby");
+    }
+
+    #[test]
+    fn detect_language_named_files() {
+        for name in ["Gemfile", "app/Rakefile", "app\\Gemfile", "x.gemspec", "db.rake"] {
+            let r = RubyParser::detect_language(name.to_string(), "".to_string());
+            assert_eq!(r.as_str(), "ruby", "{name}");
+        }
+        for name in ["Gemfile.lock", "NotAGemfile"] {
+            let r = RubyParser::detect_language(name.to_string(), "".to_string());
+            assert_eq!(r.as_str(), "", "{name}");
+        }
     }
 
     #[test]
